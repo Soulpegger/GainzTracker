@@ -1,0 +1,137 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="GainTrack"><meta name="theme-color" content="#0b0b0f">
+<title>GainTrack</title>
+<style>
+:root{--bg:#0b0b0f;--card:#17171f;--ac:#ff5a1f;--tx:#f2f2f5;--mu:#8b8b99}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px -apple-system,system-ui,sans-serif;padding-bottom:90px;padding-top:env(safe-area-inset-top)}
+h1{font-size:26px;margin:16px}h2{font-size:18px;margin:6px 0}
+.c{background:var(--card);border-radius:14px;padding:14px;margin:10px 16px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#111118;padding-bottom:env(safe-area-inset-bottom);border-top:1px solid #222}
+nav button{flex:1;background:none;border:0;color:var(--mu);padding:10px 0;font-size:10px}nav button.on{color:var(--ac)}
+nav span{display:block;font-size:20px}
+input,select{background:#0b0b0f;color:var(--tx);border:1px solid #2a2a35;border-radius:10px;padding:10px;font-size:16px;width:100%;margin:4px 0}
+.b{background:var(--ac);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-size:15px;font-weight:600;margin:4px 4px 4px 0}
+.b.g{background:#2a2a35}.row{display:flex;gap:8px}.row>*{flex:1}
+.bar{height:10px;background:#2a2a35;border-radius:5px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--ac)}
+.mu{color:var(--mu);font-size:13px}.chip{display:inline-block;background:#2a2a35;border-radius:20px;padding:6px 12px;margin:3px;font-size:13px}.chip.on{background:var(--ac)}
+li{margin:6px 0}ul{padding-left:18px;margin:6px 0}
+</style></head><body><div id="app"></div><nav id="nav"></nav>
+<script>
+/* ===== FRIENDS BACKEND (Supabase). Paste your values, see SETUP.md ===== */
+const SB_URL="PASTE_SUPABASE_URL", SB_KEY="PASTE_SUPABASE_ANON_KEY";
+const SB_ON=!SB_URL.startsWith("PASTE");
+const sb=(path,opt={})=>fetch(SB_URL+"/rest/v1/"+path,{...opt,headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=representation",...(opt.headers||{})}}).then(r=>r.json());
+
+const EX={Chest:[["Barbell Bench Press","4x6-8"],["Incline DB Press","3x8-10"],["Cable Fly","3x12-15"],["Dips","3x8-12"],["Push-Ups","3xAMRAP"]],
+Back:[["Deadlift","3x5"],["Pull-Ups","4x6-10"],["Barbell Row","4x8"],["Lat Pulldown","3x10-12"],["Seated Cable Row","3x10-12"],["Face Pull","3x15"]],
+Shoulders:[["Overhead Press","4x6-8"],["DB Lateral Raise","4x12-15"],["Rear Delt Fly","3x15"],["Arnold Press","3x10"]],
+Biceps:[["Barbell Curl","3x8-10"],["Incline DB Curl","3x10-12"],["Hammer Curl","3x10-12"]],
+Triceps:[["Close-Grip Bench","3x8"],["Rope Pushdown","3x10-12"],["Overhead Extension","3x10-12"],["Skull Crusher","3x10"]],
+Quads:[["Back Squat","4x6-8"],["Leg Press","3x10-12"],["Bulgarian Split Squat","3x8-10"],["Leg Extension","3x12-15"]],
+Hamstrings:[["Romanian Deadlift","4x8-10"],["Lying Leg Curl","3x10-12"],["Good Morning","3x10"]],
+Glutes:[["Hip Thrust","4x8-10"],["Walking Lunge","3x12"],["Cable Kickback","3x12-15"]],
+Calves:[["Standing Calf Raise","4x10-15"],["Seated Calf Raise","3x12-15"]],
+Core:[["Hanging Leg Raise","3x10-15"],["Cable Crunch","3x12-15"],["Plank","3x60s"],["Ab Wheel","3x10"]]};
+const D=(n,l)=>({n,l:l.map(x=>x.split("|"))});
+const PLANS={
+"PPL 6-day (mass)":[D("Push",["Barbell Bench Press|4x6-8","Overhead Press|3x8","Incline DB Press|3x10","DB Lateral Raise|4x15","Rope Pushdown|3x12","Overhead Extension|3x12"]),D("Pull",["Deadlift|3x5","Pull-Ups|4x8","Barbell Row|3x8","Face Pull|3x15","Barbell Curl|3x10","Hammer Curl|3x12"]),D("Legs",["Back Squat|4x6-8","Romanian Deadlift|3x8","Leg Press|3x12","Lying Leg Curl|3x12","Standing Calf Raise|4x12","Hanging Leg Raise|3x12"])],
+"Upper/Lower 4-day":[D("Upper A",["Barbell Bench Press|4x6","Barbell Row|4x8","Overhead Press|3x8","Lat Pulldown|3x10","Barbell Curl|2x10","Rope Pushdown|2x10"]),D("Lower A",["Back Squat|4x6","Romanian Deadlift|3x8","Leg Press|3x12","Standing Calf Raise|4x12","Plank|3x60s"]),D("Upper B",["Incline DB Press|4x8","Pull-Ups|4x8","Arnold Press|3x10","Seated Cable Row|3x10","Hammer Curl|3x12","Skull Crusher|3x10"]),D("Lower B",["Deadlift|3x5","Bulgarian Split Squat|3x10","Hip Thrust|3x10","Lying Leg Curl|3x12","Cable Crunch|3x15"])],
+"Full Body 3-day (beginner)":[D("Day A",["Back Squat|3x8","Barbell Bench Press|3x8","Barbell Row|3x8","Plank|3x45s"]),D("Day B",["Deadlift|3x5","Overhead Press|3x8","Lat Pulldown|3x10","Walking Lunge|3x10"]),D("Day C",["Leg Press|3x10","Incline DB Press|3x10","Seated Cable Row|3x10","Barbell Curl|2x12","Rope Pushdown|2x12"])],
+"Fat-Loss 4-day":[D("Strength + HIIT",["Back Squat|3x8","Barbell Bench Press|3x8","Barbell Row|3x8","HIIT bike|10 min 30s on/off"]),D("Metabolic",["Kettlebell Swing|4x15","Push-Ups|4xAMRAP","Walking Lunge|3x12","Battle Ropes|4x30s"]),D("Strength + Rows",["Deadlift|3x5","Overhead Press|3x8","Pull-Ups|3x8","Rowing|8x250m"]),D("Zone 2",["Incline walk|35-45 min","Hanging Leg Raise|3x12"])]};
+const MEALS={
+Bulk:[["Breakfast","4-egg omelet, oats, banana, peanut butter",750,45,95,25],["Lunch","Chicken, rice, broccoli, olive oil",800,55,90,22],["Snack","Whey shake, bagel, Greek yogurt",550,50,60,10],["Dinner","Salmon, potatoes, salad",800,50,70,32]],
+Cut:[["Breakfast","Egg whites + 2 eggs, oats, berries",400,35,45,10],["Lunch","Chicken breast, quinoa, greens",500,50,45,10],["Snack","Greek yogurt, protein shake",300,40,22,4],["Dinner","Lean beef or cod, sweet potato, veggies",550,50,50,14]],
+Maintain:[["Breakfast","Eggs, toast, fruit",550,30,60,18],["Lunch","Turkey wrap, side salad",650,45,65,20],["Snack","Protein bar, apple",300,20,35,8],["Dinner","Chicken stir-fry with rice",700,50,75,18]]};
+const FOODS=[["Chicken breast 100g",165,31,0,4],["Rice cooked 1 cup",205,4,45,0],["Egg large",70,6,0,5],["Oats 40g",150,5,27,3],["Whey scoop",120,24,3,1],["Banana",105,1,27,0],["Greek yogurt 170g",100,17,6,0],["Salmon 100g",208,20,0,13],["Peanut butter 2tbsp",190,8,6,16],["Beef 90% 100g",200,26,0,10],["Olive oil 1tbsp",120,0,0,14],["Potato 200g",170,4,38,0],["Bread slice",80,3,14,1],["Milk 1 cup",120,8,12,5],["Tuna can",120,26,0,1],["Almonds 28g",165,6,6,14]];
+let S=JSON.parse(localStorage.gt||'{"prof":null,"food":{},"weights":[],"lifts":[],"me":null,"friends":[]}');
+S.friends=S.friends||[];
+const save=()=>localStorage.gt=JSON.stringify(S);
+const today=()=>new Date().toISOString().slice(0,10);
+let tab="home",sel="Chest",plan=Object.keys(PLANS)[0],mealT="Bulk",feed=[],rest=0,rt=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function targets(){const p=S.prof;if(!p)return null;
+ const bmr=10*p.kg+6.25*p.cm-5*p.age+(p.sex=="m"?5:-161),tdee=bmr*p.act,adj={bulk:300,cut:-500,maintain:0}[p.goal];
+ const cal=Math.round(tdee+adj),pr=Math.round(p.kg*2),fat=Math.round(cal*.25/9),carb=Math.round((cal-pr*4-fat*9)/4);
+ return{cal,pr,fat,carb,tdee:Math.round(tdee)}}
+function totals(){return (S.food[today()]||[]).reduce((a,x)=>({cal:a.cal+x.cal,pr:a.pr+x.pr,carb:a.carb+x.carb,fat:a.fat+x.fat}),{cal:0,pr:0,carb:0,fat:0})}
+const bar=(l,v,t)=>`<div class=mu>${l}: ${Math.round(v)} / ${t}</div><div class=bar><i style="width:${Math.min(100,v/t*100)}%"></i></div>`;
+let render=function(){
+ const T=[["home","🏠","Home"],["work","🏋️","Train"],["food","🍎","Fuel"],["prog","📈","Progress"],["friends","👥","Friends"],["more","⚙️","Profile"]];
+ $("nav").innerHTML=T.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';render()"><span>${t[1]}</span>${t[2]}</button>`).join("");
+ $("app").innerHTML=({home,work,food,prog,friends,more})[tab]();setTimeout(chart,0)};
+function home(){const t=targets(),d=totals();
+ if(!t)return `<h1>GainTrack</h1><div class=c>Set up your profile to get calorie and macro targets.<br><button class=b onclick="tab='more';render()">Set up profile</button></div>`;
+ const w=S.weights.slice(-1)[0];
+ return `<h1>Today</h1><div class=c><h2>Nutrition (${S.prof.goal})</h2>${bar("Calories",d.cal,t.cal)}${bar("Protein g",d.pr,t.pr)}${bar("Carbs g",d.carb,t.carb)}${bar("Fat g",d.fat,t.fat)}</div>
+ <div class=c><h2>Latest weight</h2>${w?w.v+" kg on "+w.d:"No entries yet"}<br><button class=b onclick="tab='prog';render()">Log progress</button><button class="b g" onclick="shareSummary()">Share</button></div>`}
+function work(){const b=`style="padding:3px 8px;font-size:12px"`;
+ return `<h1>Train</h1>
+ <div class=c><h2>Rest timer</h2><div style="font-size:34px">${Math.floor(rest/60)}:${String(rest%60).padStart(2,"0")}</div>${[60,90,120,180].map(s=>`<button class="b g" onclick="startRest(${s})">${s}s</button>`).join("")}</div>
+ <div class=c><h2>Full plans</h2>${Object.keys(PLANS).map(p=>`<span class="chip ${p==plan?'on':''}" onclick="plan='${p}';render()">${p}</span>`).join("")}
+ ${PLANS[plan].map(d=>`<h2 style="margin-top:12px">${d.n}</h2><ul>${d.l.map(x=>`<li>${x[0]} <span class=mu>${x[1]||""}</span> <button class="b g" ${b} onclick="logLift('${x[0]}')">log</button></li>`).join("")}</ul>`).join("")}
+ <div class=mu>Add weight or a rep each week. Deload every 5-8 weeks. Rest 2-3 min on compounds.</div></div>
+ <div class=c><h2>By muscle</h2>${Object.keys(EX).map(m=>`<span class="chip ${m==sel?'on':''}" onclick="sel='${m}';render()">${m}</span>`).join("")}
+ <ul>${EX[sel].map(e=>`<li>${e[0]} <span class=mu>${e[1]}</span> <button class="b g" ${b} onclick="logLift('${e[0]}')">log</button></li>`).join("")}</ul></div>`}
+function startRest(s){rest=s;clearInterval(rt);rt=setInterval(()=>{rest--;if(rest<=0){clearInterval(rt);rest=0;navigator.vibrate&&navigator.vibrate(300);alert("Rest over")}if(tab=="work")render()},1000);render()}
+function logLift(n){const w=prompt(n+": weight x reps, e.g. 185x8");if(!w)return;S.lifts.push({d:today(),n,w});save();render();syncMe()}
+function food(){const t=targets()||{cal:2500,pr:180,carb:300,fat:70},f=S.food[today()]||[],d=totals();
+ return `<h1>Fuel</h1><div class=c><h2>Today</h2>${bar("Calories",d.cal,t.cal)}${bar("Protein",d.pr,t.pr)}${bar("Carbs",d.carb,t.carb)}${bar("Fat",d.fat,t.fat)}
+ <select id=fs>${FOODS.map((x,i)=>`<option value=${i}>${x[0]} - ${x[1]} kcal</option>`).join("")}</select>
+ <input id=sv type=number step=0.5 value=1><button class=b onclick="addF()">Add food</button>
+ <h2 style="margin-top:10px">Custom</h2><input id=cn placeholder="Name"><div class=row><input id=cc type=number placeholder="kcal"><input id=cp type=number placeholder="P"><input id=cb type=number placeholder="C"><input id=cf type=number placeholder="F"></div><button class="b g" onclick="addC()">Add custom</button>
+ <ul>${f.map((x,i)=>`<li>${esc(x.n)} <span class=mu>${Math.round(x.cal)} kcal, P${Math.round(x.pr)}</span> <a onclick="delF(${i})" style="color:#f55">x</a></li>`).join("")}</ul></div>
+ <div class=c><h2>Meal plans</h2>${Object.keys(MEALS).map(m=>`<span class="chip ${m==mealT?'on':''}" onclick="mealT='${m}';render()">${m}</span>`).join("")}
+ <ul>${MEALS[mealT].map((m,i)=>`<li><b>${m[0]}</b>: ${m[1]}<br><span class=mu>${m[2]} kcal, P${m[3]} C${m[4]} F${m[5]}</span> <button class="b g" style="padding:3px 8px;font-size:12px" onclick="addM('${mealT}',${i})">add</button></li>`).join("")}</ul>
+ <div class=mu>Day total ~${MEALS[mealT].reduce((a,m)=>a+m[2],0)} kcal. Scale portions to your targets.</div></div>`}
+function pushF(o){(S.food[today()]=S.food[today()]||[]).push(o);save();render();syncMe()}
+function addF(){const x=FOODS[$("fs").value],s=+$("sv").value||1;pushF({n:x[0]+" x"+s,cal:x[1]*s,pr:x[2]*s,carb:x[3]*s,fat:x[4]*s})}
+function addC(){pushF({n:$("cn").value||"Custom",cal:+$("cc").value||0,pr:+$("cp").value||0,carb:+$("cb").value||0,fat:+$("cf").value||0})}
+function addM(g,i){const m=MEALS[g][i];pushF({n:m[1],cal:m[2],pr:m[3],carb:m[4],fat:m[5]})}
+function delF(i){S.food[today()].splice(i,1);save();render()}
+function prog(){const W=S.weights;
+ return `<h1>Progress</h1><div class=c><h2>Log</h2><input id=wv type=number step=0.1 placeholder="Body weight (kg)"><button class=b onclick="addW()">Save</button><button class="b g" onclick="shareSummary()">Share</button><button class="b g" onclick="exportData()">Export</button></div>
+ <div class=c><h2>Weight trend</h2><canvas id=cv width=600 height=260 style="width:100%"></canvas>${W.length<2?'<div class=mu>Log 2+ entries to see the chart</div>':''}</div>
+ <div class=c><h2>Recent lifts</h2><ul>${S.lifts.slice(-12).reverse().map(l=>`<li>${l.d} ${esc(l.n)} ${esc(l.w)}</li>`).join("")||"<span class=mu>None logged</span>"}</ul></div>`}
+function addW(){const v=+$("wv").value;if(!v)return;S.weights.push({d:today(),v});save();render();syncMe()}
+function chart(){const cv=$("cv");if(!cv)return;const c=cv.getContext("2d"),W=S.weights;if(W.length<2)return;
+ const vs=W.map(x=>x.v),mn=Math.min(...vs)-1,mx=Math.max(...vs)+1;c.strokeStyle="#ff5a1f";c.lineWidth=4;c.beginPath();
+ W.forEach((x,i)=>{const X=20+i*(560/(W.length-1)),Y=240-(x.v-mn)/(mx-mn)*220;i?c.lineTo(X,Y):c.moveTo(X,Y)});c.stroke();
+ c.fillStyle="#8b8b99";c.font="20px sans-serif";c.fillText(mx.toFixed(1),4,18);c.fillText(mn.toFixed(1),4,256)}
+function more(){const p=S.prof||{sex:"m",age:25,cm:178,kg:80,act:1.55,goal:"bulk"},t=targets();
+ return `<h1>Profile</h1><div class=c><select id=sx><option value=m ${p.sex=="m"?"selected":""}>Male</option><option value=f ${p.sex=="f"?"selected":""}>Female</option></select>
+ Age<input id=ag type=number value=${p.age}>Height (cm)<input id=hc type=number value=${p.cm}>Weight (kg)<input id=wk type=number value=${p.kg}>
+ Activity<select id=ac>${[[1.2,"Sedentary"],[1.375,"Light (1-3 days)"],[1.55,"Moderate (3-5 days)"],[1.725,"Hard (6-7 days)"]].map(a=>`<option value=${a[0]} ${a[0]==p.act?"selected":""}>${a[1]}</option>`).join("")}</select>
+ Goal<select id=gl>${["bulk","cut","maintain"].map(g=>`<option ${g==p.goal?"selected":""}>${g}</option>`).join("")}</select>
+ <button class=b onclick="saveP()">Calculate and save</button></div>
+ ${t?`<div class=c><h2>Your targets</h2>TDEE ~${t.tdee} kcal<br>Goal <b>${t.cal} kcal</b><br>P ${t.pr}g, C ${t.carb}g, F ${t.fat}g<div class=mu>Mifflin-St Jeor estimate. Bulk +300, cut -500 (~0.5 kg/wk). Adjust after 2-3 weeks. Not medical advice.</div></div>`:""}
+ <div class=c><h2>Tips</h2><ul><li>Sleep 7-9 h. Creatine 3-5 g/day is well studied.</li><li>Aim 0.25-0.5% body weight gain per week when bulking.</li><li>Weigh daily, judge weekly averages.</li><li>10-20 hard sets per muscle per week.</li></ul></div>`}
+function saveP(){S.prof={sex:$("sx").value,age:+$("ag").value,cm:+$("hc").value,kg:+$("wk").value,act:+$("ac").value,goal:$("gl").value};save();render()}
+function summary(){const t=targets(),w=S.weights.slice(-1)[0],f=S.weights[0];
+ return `GainTrack update\nGoal: ${S.prof?S.prof.goal:"-"}\nWeight: ${w?w.v+" kg":"-"}${f&&w?" (change "+(w.v-f.v).toFixed(1)+")":""}\nLifts logged: ${S.lifts.length}\nToday: ${Math.round(totals().cal)} kcal${t?" / "+t.cal:""}`}
+function shareSummary(){const t=summary();navigator.share?navigator.share({text:t}):(navigator.clipboard.writeText(t),alert("Copied:\n"+t))}
+function exportData(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:"application/json"}));a.download="gaintrack.json";a.click()}
+/* ===== FRIENDS ===== */
+const code=()=>Math.random().toString(36).slice(2,8).toUpperCase();
+function friends(){
+ if(!SB_ON)return `<h1>Friends</h1><div class=c>Friends feature is off. Add your Supabase URL and key at the top of the script (see SETUP.md).</div>`;
+ if(!S.me)return `<h1>Friends</h1><div class=c><h2>Create your friend profile</h2><input id=nm placeholder="Display name" maxlength=20><button class=b onclick="mkMe()">Join</button></div>`;
+ return `<h1>Friends</h1><div class=c><h2>You: ${esc(S.me.name)}</h2>Your friend code: <b style="font-size:22px">${S.me.code}</b><br><button class=b onclick="invite()">Invite a friend</button><button class="b g" onclick="syncMe(true)">Sync now</button></div>
+ <div class=c><h2>Add friend</h2><input id=fc placeholder="Friend code" maxlength=6 autocapitalize=characters><button class=b onclick="addFr()">Add</button></div>
+ <div class=c><h2>Leaderboard</h2>${feed.length?feed.map((f,i)=>`<div style="padding:8px 0;border-bottom:1px solid #2a2a35"><b>${i+1}. ${esc(f.name)}</b> <span class=mu>${esc(f.goal||"")}</span><br><span class=mu>Weight ${f.weight??"-"} kg (${f.change>0?"+":""}${f.change??0}) | ${f.lifts} lifts | ${Math.round(f.kcal||0)} kcal today | streak ${f.streak}d</span></div>`).join(""):"<span class=mu>No friends yet</span>"}<button class="b g" onclick="loadFeed()">Refresh</button></div>`}
+async function mkMe(){const name=$("nm").value.trim();if(!name)return;S.me={name,code:code()};save();await syncMe(true);render()}
+function streakDays(){const ds=new Set(S.lifts.map(l=>l.d));let n=0,d=new Date();while(ds.has(d.toISOString().slice(0,10))){n++;d.setDate(d.getDate()-1)}return n}
+async function syncMe(show){if(!SB_ON||!S.me)return;const w=S.weights,l=w.slice(-1)[0],f=w[0];
+ const row={code:S.me.code,name:S.me.name,goal:S.prof?S.prof.goal:null,weight:l?l.v:null,change:l&&f?+(l.v-f.v).toFixed(1):0,lifts:S.lifts.length,kcal:totals().cal,streak:streakDays(),updated:new Date().toISOString()};
+ try{await sb("gt_profiles?on_conflict=code",{method:"POST",body:JSON.stringify(row)});if(show)alert("Synced")}catch(e){if(show)alert("Sync failed")}}
+async function loadFeed(){const codes=[S.me.code,...S.friends];
+ try{feed=await sb("gt_profiles?code=in.("+codes.join(",")+")&order=lifts.desc");if(!Array.isArray(feed))feed=[]}catch(e){feed=[]}render()}
+async function addFr(){const c=$("fc").value.trim().toUpperCase();if(!/^[A-Z0-9]{6}$/.test(c))return alert("Enter a 6-character code");
+ const r=await sb("gt_profiles?code=eq."+c);if(!r.length)return alert("Code not found");
+ if(!S.friends.includes(c))S.friends.push(c);save();loadFeed()}
+function invite(){const t=`Join me on GainTrack! Open ${location.href.split("#")[0]} in Safari, tap Share > Add to Home Screen, then add my code: ${S.me.code}`;navigator.share?navigator.share({text:t}):(navigator.clipboard.writeText(t),alert("Copied invite"))}
+render();if(S.me&&SB_ON){syncMe();loadFeed()}
+</script></body></html>
